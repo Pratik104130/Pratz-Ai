@@ -1,0 +1,66 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // An admin is anyone with a document at admins/<their Firebase Auth UID>.
+    function isAdmin() {
+      return request.auth != null &&
+             exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function signedIn() { return request.auth != null; }
+
+    // App settings (config/app) and API keys (config/keys):
+    // the chat app must read them, only admins can change them.
+    match /config/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Admin list: you can see your own entry; admins can see and manage all.
+    match /admins/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    // Accounts. Users create and update their own profile, but only admins can
+    // change banned, banNote and dailyLimit.
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid
+                    && request.resource.data.banned == false
+                    && !('banNote' in request.resource.data)
+                    && !('dailyLimit' in request.resource.data);
+      allow update: if isAdmin() ||
+                    (signedIn() && request.auth.uid == uid
+                      && !request.resource.data.diff(resource.data).affectedKeys()
+                           .hasAny(['banned', 'banNote', 'dailyLimit']));
+      allow delete: if isAdmin();
+
+      // Cloud chat history. Private: only the owner, not even admins.
+      match /chats/{chatId} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // Daily usage counters. Signed-in users add to them; only admins read them.
+    match /stats/{day} {
+      allow read: if isAdmin();
+      allow create, update: if signedIn();
+    }
+
+    // Thumbs up/down on answers. One document per rated answer.
+    match /feedback/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.rating in [1, -1];
+      allow update: if signedIn() && resource.data.uid == request.auth.uid
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.rating in [1, -1];
+      allow read, delete: if isAdmin();
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

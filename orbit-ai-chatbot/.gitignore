@@ -1,0 +1,2 @@
+# Old versions used a local config.js with API keys. Keys now live in Firebase (set from admin.html).
+config.js

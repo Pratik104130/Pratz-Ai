@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>Orbit AI — Admin</title>
+  <link rel="stylesheet" href="admin.css" />
+</head>
+<body>
+
+<!-- ============ Sign in ============ -->
+<section id="viewLogin" class="center-view hidden">
+  <div class="card login">
+    <div class="logo">✦</div>
+    <h1>Orbit AI Admin</h1>
+    <p class="muted">Sign in to manage API keys and control the app.</p>
+    <button id="googleBtn" class="btn google">Continue with Google</button>
+    <div class="or"><span>or</span></div>
+    <form id="emailForm" autocomplete="on">
+      <input id="loginEmail" type="email" placeholder="Email" autocomplete="username" required />
+      <input id="loginPass" type="password" placeholder="Password" autocomplete="current-password" required />
+      <button class="btn primary" type="submit">Sign in with email</button>
+    </form>
+    <p id="loginError" class="error"></p>
+  </div>
+</section>
+
+<!-- ============ Signed in, but not an admin ============ -->
+<section id="viewDenied" class="center-view hidden">
+  <div class="card login wide">
+    <h1>Not an admin yet</h1>
+    <p class="muted">You're signed in as <b id="deniedEmail"></b>, but this account isn't on the admin list.</p>
+    <p><b>One-time setup (first admin):</b></p>
+    <ol class="steps">
+      <li>Open <b>Firebase console → Firestore Database → Data</b>.</li>
+      <li>Create a collection named <code>admins</code>.</li>
+      <li>Add a document whose <b>Document ID</b> is exactly this UID (any field, e.g. <code>email</code>):</li>
+    </ol>
+    <div class="uidbox"><code id="deniedUid"></code><button id="copyUid" class="btn small">Copy</button></div>
+    <p class="muted small">Then press the button below. Make sure the Firestore rules from <code>firestore.rules</code> are published too (see the <i>Setup &amp; rules</i> tab after you're in).</p>
+    <div class="row">
+      <button id="recheckBtn" class="btn primary">I added it — check again</button>
+      <button class="btn signout">Sign out</button>
+    </div>
+    <p id="deniedError" class="error"></p>
+  </div>
+</section>
+
+<!-- ============ Admin panel ============ -->
+<div id="viewPanel" class="panel hidden">
+  <aside class="side">
+    <div class="brand"><span>✦</span> Orbit Admin</div>
+    <nav id="nav">
+      <button data-tab="overview" class="active">📊 Overview</button>
+      <button data-tab="usage">📈 Usage</button>
+      <button data-tab="users">🧑 Users</button>
+      <button data-tab="feedback">👍 Feedback</button>
+      <button data-tab="keys">🔑 API keys</button>
+      <button data-tab="models">🤖 Models</button>
+      <button data-tab="features">🎛 Features &amp; limits</button>
+      <button data-tab="behavior">🧠 AI behaviour</button>
+      <button data-tab="branding">🎨 Branding &amp; text</button>
+      <button data-tab="notices">📢 Notices &amp; maintenance</button>
+      <button data-tab="admins">👥 Admins</button>
+      <button data-tab="backup">💾 Backup &amp; reset</button>
+      <button data-tab="setup">🛠 Setup &amp; rules</button>
+    </nav>
+    <div class="side-foot">
+      <a href="index.html" target="_blank" rel="noopener">Open the app ↗</a>
+      <div class="who" id="whoAmI"></div>
+      <button class="btn small signout">Sign out</button>
+    </div>
+  </aside>
+
+  <main class="content">
+    <header class="mobilebar"><b>✦ Orbit Admin</b><select id="mobileNav"></select></header>
+
+    <!-- Overview -->
+    <section class="tab" data-tab="overview">
+      <h2>Overview</h2>
+      <p class="muted">What the app is doing right now. Changes you save apply to everyone within a few seconds.</p>
+      <div id="stats" class="grid"></div>
+      <h3>Quick actions</h3>
+      <div class="row">
+        <button class="btn" id="qaMaint"></button>
+        <a class="btn" href="index.html" target="_blank" rel="noopener">Open the app ↗</a>
+      </div>
+      <p id="lastSaved" class="muted small"></p>
+    </section>
+
+    <!-- Usage -->
+    <section class="tab hidden" data-tab="usage">
+      <h2>Usage</h2>
+      <p class="muted">Messages, errors, speed and ratings per model. Only <b>signed-in</b> users are counted, and numbers are grouped by UTC day.</p>
+      <div id="usageGuestNote" class="warn hidden">Sign-in isn't required right now, so guest chats aren't counted here. Turn on <b>Require sign-in</b> in Features &amp; limits for complete numbers.</div>
+      <div class="row tight">
+        <label class="inline">Period
+          <select id="usageRange"><option value="7">Last 7 days</option><option value="14" selected>Last 14 days</option><option value="30">Last 30 days</option></select></label>
+        <button id="usageRefresh" class="btn small">Refresh</button>
+      </div>
+      <div id="usageTiles" class="grid"></div>
+      <h3>Messages per day</h3>
+      <div id="usageChart" class="chart"></div>
+      <h3>By model</h3>
+      <div class="tablewrap"><table id="usageTable" class="tbl"></table></div>
+      <p class="muted small" id="usageKeys"></p>
+    </section>
+
+    <!-- Users -->
+    <section class="tab hidden" data-tab="users">
+      <h2>Users</h2>
+      <p class="muted">Everyone who has signed in. Suspending someone blocks them in the app straight away. Chats are private and can't be read here.</p>
+      <div class="row tight">
+        <input id="userSearch" placeholder="Search name or email" style="max-width:300px" />
+        <button id="usersRefresh" class="btn small">Refresh</button>
+        <span id="userCount" class="muted small"></span>
+      </div>
+      <div class="tablewrap"><table id="userTable" class="tbl"></table></div>
+    </section>
+
+    <!-- Feedback -->
+    <section class="tab hidden" data-tab="feedback">
+      <h2>Feedback</h2>
+      <p class="muted">Answers that users rated with 👍 or 👎. Use the 👎 list to find where a model or your instructions need work.</p>
+      <div class="row tight">
+        <label class="inline">Show
+          <select id="fbFilter"><option value="-1">👎 Bad answers</option><option value="1">👍 Good answers</option><option value="0">All</option></select></label>
+        <button id="fbRefresh" class="btn small">Refresh</button>
+        <span id="fbCount" class="muted small"></span>
+      </div>
+      <div id="fbList"></div>
+    </section>
+
+    <!-- API keys -->
+    <section class="tab hidden" data-tab="keys">
+      <h2>API keys</h2>
+      <p class="muted">Keys are stored in Firebase (<code>config/keys</code>). They are never typed into the chat app. <b>Add several keys per provider, one per line</b>: requests are spread across them, and when one hits its rate limit or is rejected the next one takes over. Leave a box empty to remove that provider's keys.</p>
+      <div class="warn">⚠ The chat app calls the AI providers directly from the browser, so a key that the app can use is a key a determined visitor can find in their browser's network tab. Use free-tier keys, set spending limits at the provider, and rotate a key here if it leaks. A server-side proxy (Cloud Function) is the only way to fully hide keys.</div>
+      <div id="keyRows"></div>
+      <div class="row"><button id="saveKeys" class="btn primary">Save keys</button></div>
+    </section>
+
+    <!-- Models -->
+    <section class="tab hidden" data-tab="models" data-save="app">
+      <h2>Models</h2>
+      <p class="muted">Switch models on or off, rename them and change the underlying model id. A model only shows up for users if it is on <b>and</b> its key is saved.</p>
+      <div class="model-grid">
+        <div class="card mcard"><h3>Quin <span class="tag">Groq</span></h3>
+          <label class="check"><input type="checkbox" data-path="models.groq.enabled" /> Enabled</label>
+          <label>Display name<input data-path="models.groq.label" /></label>
+          <label>Model id<input data-path="models.groq.modelId" placeholder="openai/gpt-oss-120b" /></label></div>
+        <div class="card mcard"><h3>Winz <span class="tag">Gemini</span></h3>
+          <label class="check"><input type="checkbox" data-path="models.gemini.enabled" /> Enabled</label>
+          <label>Display name<input data-path="models.gemini.label" /></label>
+          <label>Model id<input data-path="models.gemini.modelId" placeholder="gemini-flash-latest" /></label>
+          <p class="muted small">Winz also reads images and PDFs.</p></div>
+        <div class="card mcard"><h3>Broz <span class="tag">OpenRouter</span></h3>
+          <label class="check"><input type="checkbox" data-path="models.openrouter.enabled" /> Enabled</label>
+          <label>Display name<input data-path="models.openrouter.label" /></label>
+          <label>Model id<input data-path="models.openrouter.modelId" placeholder="openrouter/free" /></label></div>
+        <div class="card mcard"><h3>Coda <span class="tag">Coding</span></h3>
+          <label class="check"><input type="checkbox" data-path="models.coda.enabled" /> Enabled</label>
+          <label>Display name<input data-path="models.coda.label" /></label>
+          <p class="muted small">Uses the Broz (OpenRouter) key, or the Quin (Groq) key as backup. No separate key.</p></div>
+        <div class="card mcard"><h3>Pixo <span class="tag">Images</span></h3>
+          <label class="check"><input type="checkbox" data-path="models.pixo.enabled" /> Enabled (also controls <code>/image</code>)</label>
+          <label>Display name<input data-path="models.pixo.label" /></label>
+          <label>Pollinations model<input data-path="models.pixo.modelId" placeholder="flux" /></label>
+          <label>Try image engine first
+            <select data-path="images.engine">
+              <option value="auto">Auto (fastest available)</option>
+              <option value="huggingface">Hugging Face</option>
+              <option value="pollinations">Pollinations</option>
+              <option value="horde">AI Horde</option>
+            </select></label></div>
+      </div>
+      <label class="inline">Model selected for new visitors
+        <select data-path="defaultModel">
+          <option value="groq">Quin (Groq)</option><option value="gemini">Winz (Gemini)</option><option value="openrouter">Broz (OpenRouter)</option>
+          <option value="coda">Coda</option><option value="pixo">Pixo</option>
+        </select></label>
+      <div class="row"><button class="btn primary save">Save models</button></div>
+    </section>
+
+    <!-- Features -->
+    <section class="tab hidden" data-tab="features" data-save="app">
+      <h2>Features &amp; limits</h2>
+      <p class="muted">Turn parts of the app on or off for every user.</p>
+      <div class="card list">
+        <label class="check"><input type="checkbox" data-path="features.attachments" /> <span><b>Attachments</b> — images, PDFs, text and code files</span></label>
+        <label class="check"><input type="checkbox" data-path="features.voice" /> <span><b>Voice</b> — microphone, 🎧 voice conversation, 🔊 Listen</span></label>
+        <label class="check"><input type="checkbox" data-path="features.improvePrompt" /> <span><b>✨ Improve prompt</b> button</span></label>
+        <label class="check"><input type="checkbox" data-path="features.customCommands" /> <span><b>Custom slash commands</b> that users write themselves</span></label>
+        <label class="check"><input type="checkbox" data-path="features.autoFallback" /> <span><b>Auto-fallback</b> — try another model when one is busy or down</span></label>
+        <label class="check"><input type="checkbox" data-path="features.autoCode" /> <span><b>Auto-use Coda</b> for hard coding questions</span></label>
+        <label class="check"><input type="checkbox" data-path="features.accounts" /> <span><b>Accounts</b> — sign-in button, chats synced across devices</span></label>
+        <label class="check"><input type="checkbox" data-path="features.feedback" /> <span><b>👍 / 👎 feedback</b> on answers (signed-in users)</span></label>
+      </div>
+      <h3>Sign-in</h3>
+      <div class="card list">
+        <label class="check"><input type="checkbox" data-path="access.requireLogin" /> <span><b>Require sign-in to chat.</b> Bans, per-user limits and usage statistics only work for signed-in users, so turn this on if you need them. Make sure a sign-in method works first, or nobody can get in.</span></label>
+        <label class="check"><input type="checkbox" data-path="access.allowGoogle" /> <span>Allow <b>Google</b> sign-in</span></label>
+        <label class="check"><input type="checkbox" data-path="access.allowEmail" /> <span>Allow <b>email &amp; password</b> sign-in</span></label>
+      </div>
+      <h3>Limits</h3>
+      <div class="two">
+        <label>Max attachments per message<input type="number" min="1" max="10" data-path="limits.maxAttachments" data-type="number" /></label>
+        <label>Max characters per message <span class="muted small">(0 = no limit)</span><input type="number" min="0" data-path="limits.maxMessageChars" data-type="number" /></label>
+        <label>Messages per day, per signed-in user <span class="muted small">(0 = unlimited; you can override it for one person in Users)</span><input type="number" min="0" data-path="limits.dailyMessages" data-type="number" /></label>
+        <label>Messages per day for guests <span class="muted small">(0 = unlimited; only checked in the visitor's browser)</span><input type="number" min="0" data-path="limits.guestDailyMessages" data-type="number" /></label>
+      </div>
+      <div class="row"><button class="btn primary save">Save features</button></div>
+    </section>
+
+    <!-- AI behaviour -->
+    <section class="tab hidden" data-tab="behavior" data-save="app">
+      <h2>AI behaviour</h2>
+      <label>Extra instructions for every model <span class="muted small">(added to every chat as administrator instructions)</span>
+        <textarea rows="6" data-path="ai.systemPromptExtra" placeholder="e.g. Always answer in simple English. Never give medical diagnoses."></textarea></label>
+      <h3>Pictures in answers</h3>
+      <p class="muted small">The AI adds a photo at the start or middle of an answer only when it helps (places, animals, food, people, products, science). Without Google, free pictures from Wikipedia, Wikimedia Commons and Openverse are used.</p>
+      <label class="check"><input type="checkbox" data-path="answerImages.enabled" /> <span><b>Show pictures in answers</b></span></label>
+      <div class="two">
+        <label>Picture source
+          <select data-path="answerImages.source">
+            <option value="auto">Google first, free sources as backup</option>
+            <option value="free">Free sources only (Wikipedia, Commons, Openverse)</option>
+            <option value="google">Google only</option>
+          </select></label>
+        <label>Pictures per spot
+          <select data-path="answerImages.perFigure" data-type="number"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+        <label>Most spots per answer<input type="number" min="1" max="4" data-path="answerImages.maxPerAnswer" data-type="number" /></label>
+        <label>Google search engine ID <span class="muted small">(cx, from programmablesearchengine.google.com, image search on)</span><input data-path="answerImages.googleCx" placeholder="optional" /></label>
+      </div>
+      <label class="check"><input type="checkbox" data-path="answerImages.safeSearch" /> <span>Google SafeSearch on</span></label>
+      <label>Force one persona for everyone
+        <select data-path="ai.forcePersona">
+          <option value="">Let users choose</option>
+          <option value="balanced">Balanced</option><option value="expert">Direct expert</option>
+          <option value="coder">Coding tutor</option><option value="short">Short answers</option>
+        </select></label>
+      <h3>Winz (Gemini) safety filters</h3>
+      <p class="muted small">Google always keeps some protections on and may limit these on some models or accounts.</p>
+      <div class="two safety">
+        <label>Harassment<select class="safety" data-path="safety.harassment"></select></label>
+        <label>Hate speech<select class="safety" data-path="safety.hate"></select></label>
+        <label>Sexually explicit<select class="safety" data-path="safety.sexual"></select></label>
+        <label>Dangerous content<select class="safety" data-path="safety.dangerous"></select></label>
+      </div>
+      <div class="row"><button class="btn primary save">Save behaviour</button></div>
+    </section>
+
+    <!-- Branding -->
+    <section class="tab hidden" data-tab="branding" data-save="app">
+      <h2>Branding &amp; text</h2>
+      <div class="two">
+        <label>App name<input data-path="branding.appName" /></label>
+        <label>Creator name <span class="muted small">(shown in sidebar; the AI says this when asked who built it)</span><input data-path="branding.creator" /></label>
+      </div>
+      <label>Small heading above the title<input data-path="branding.eyebrow" /></label>
+      <div class="two">
+        <label>Welcome title — line 1<input data-path="branding.welcomeLine1" /></label>
+        <label>Welcome title — line 2 (colored)<input data-path="branding.welcomeLine2" /></label>
+      </div>
+      <label>Welcome subtitle<input data-path="branding.welcomeSub" /></label>
+      <label>Suggestion buttons <span class="muted small">(one per line, up to 8)</span><textarea rows="5" data-path="branding.suggestions" data-type="lines"></textarea></label>
+      <label>Footer disclaimer<textarea rows="2" data-path="branding.disclaimer"></textarea></label>
+      <div class="row"><button class="btn primary save">Save branding</button></div>
+    </section>
+
+    <!-- Notices -->
+    <section class="tab hidden" data-tab="notices" data-save="app">
+      <h2>Notices &amp; maintenance</h2>
+      <div class="card">
+        <h3>Announcement banner</h3>
+        <label class="check"><input type="checkbox" data-path="announcement.enabled" /> Show banner at the top of the app</label>
+        <label>Message<input data-path="announcement.text" placeholder="New: image generation is now faster!" /></label>
+        <label>Style<select data-path="announcement.level"><option value="info">Info (blue)</option><option value="good">Good news (green)</option><option value="warn">Warning (amber)</option></select></label>
+      </div>
+      <div class="card">
+        <h3>Maintenance mode</h3>
+        <p class="muted small">When on, the whole app is replaced by a "be right back" screen and nobody can chat. This page keeps working.</p>
+        <label class="check"><input type="checkbox" data-path="maintenance.enabled" /> Maintenance mode ON</label>
+        <label>Message shown to users<textarea rows="3" data-path="maintenance.message"></textarea></label>
+      </div>
+      <div class="row"><button class="btn primary save">Save notices</button></div>
+    </section>
+
+    <!-- Admins -->
+    <section class="tab hidden" data-tab="admins">
+      <h2>Admins</h2>
+      <p class="muted">Anyone listed here can use this page. To add someone, ask them to open <code>admin.html</code> and sign in: it shows them their UID, and you paste it below.</p>
+      <div id="adminList" class="card list"></div>
+      <h3>Add an admin</h3>
+      <div class="two">
+        <label>UID<input id="newAdminUid" placeholder="Firebase Auth UID" /></label>
+        <label>Note (optional)<input id="newAdminNote" placeholder="e.g. Rahul's email" /></label>
+      </div>
+      <div class="row"><button id="addAdmin" class="btn primary">Add admin</button></div>
+    </section>
+
+    <!-- Backup -->
+    <section class="tab hidden" data-tab="backup">
+      <h2>Backup &amp; reset</h2>
+      <div class="card">
+        <h3>Export settings</h3>
+        <p class="muted small">Downloads all app settings as a JSON file.</p>
+        <label class="check"><input type="checkbox" id="exportKeys" /> Also include API keys (keep that file private!)</label>
+        <button id="exportBtn" class="btn">Download backup</button>
+      </div>
+      <div class="card">
+        <h3>Import settings</h3>
+        <p class="muted small">Pick a file you exported earlier. Settings are merged over the current ones.</p>
+        <input type="file" id="importFile" accept="application/json,.json" />
+      </div>
+      <div class="card danger">
+        <h3>Reset app settings</h3>
+        <p class="muted small">Deletes all saved app settings so everything goes back to the built-in defaults. API keys are not touched.</p>
+        <button id="resetBtn" class="btn danger">Reset to defaults</button>
+      </div>
+    </section>
+
+    <!-- Setup -->
+    <section class="tab hidden" data-tab="setup">
+      <h2>Setup &amp; rules</h2>
+      <ol class="steps">
+        <li><b>Firestore:</b> Firebase console → Build → Firestore Database → Create database (production mode).</li>
+        <li><b>Rules:</b> open the <i>Rules</i> tab there, paste the rules below, press <b>Publish</b>. Re-publish whenever you update the app: v21 added rules for users, chats, stats and feedback.</li>
+        <li><b>Sign-in:</b> Build → Authentication → Sign-in method → enable <b>Google</b> and/or <b>Email/Password</b>. This is used by you <i>and</i> by app users who sign in.</li>
+        <li><b>Domains:</b> Authentication → Settings → Authorized domains → make sure the domain you host on is listed (<code>localhost</code> is there by default).</li>
+        <li><b>First admin:</b> sign in on this page, copy your UID and create <code>admins/&lt;your UID&gt;</code> in Firestore (the page shows how).</li>
+        <li><b>Host it over http(s)</b> (Firebase Hosting, or <code>python -m http.server</code> locally). Sign-in does not work from a <code>file://</code> page.</li>
+      </ol>
+      <div class="codehead"><b>firestore.rules</b><button id="copyRules" class="btn small">Copy</button></div>
+      <pre id="rulesText" class="code"></pre>
+    </section>
+  </main>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="orbit-defaults.js"></script>
+<script src="remote.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

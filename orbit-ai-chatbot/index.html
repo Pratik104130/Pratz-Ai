@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orbit AI — Multi-model Chat</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="announce" class="announce hidden" role="status"></div>
+  <div id="maintenance" class="maintenance hidden" role="alert"><div class="mt-card"><div class="orb">✦</div><h2 id="mtTitle">Be right back</h2><p id="mtMsg"></p></div></div>
+  <div id="cfgError" class="cfg-error hidden" role="alert"></div>
+  <div class="app">
+    <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-icon">✦</span><span id="brandName">Pratz AI</span></div>
+      <img src="/images/logo.png" id="logo">
+      <button id="newChat" class="new-chat">＋ New chat</button>
+      <div class="side-label">YOUR CHATS</div>
+      <div id="chatList" class="chat-list"></div>
+      <div class="sidebar-bottom">
+        <div id="accountBox" class="account-box hidden"></div>
+        <button id="settingsOpen" class="settings-link">⚙ Settings</button>
+        <p id="storageNote">Chats are saved in this browser.</p>
+        <p class="creator" id="creatorLine">Created by Pratik</p>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button id="menuBtn" class="icon-button menu-btn" title="Chats" aria-label="Chats">☰</button>
+        <div class="mobile-brand">✦ <span id="brandNameMobile">Orbit AI</span></div>
+        <div class="model-wrap">
+          <label for="modelSelect">MODEL</label>
+          <select id="modelSelect"><option value="">Loading…</option></select>
+        </div>
+        <button id="voiceBtn" class="icon-button" title="Voice conversation" aria-label="Voice conversation">🎧</button>
+        <button id="clearChat" class="icon-button" title="Clear chat">⌫</button>
+      </header>
+
+      <section id="chat" class="chat">
+        <div class="welcome" id="welcome">
+          <div class="orb">✦</div>
+          <p class="eyebrow" id="welcomeEyebrow">Your AI workspace</p>
+          <h1><i id="welcomeL1">What can I help</i><br><span id="welcomeL2">you with today?</span></h1>
+          <p class="welcome-sub" id="welcomeSub">Choose a model and ask anything. Switch models whenever you like.</p>
+          <div class="suggestions" id="suggestions">
+            <button class="suggestion">Explain a difficult topic simply</button>
+            <button class="suggestion">Help me write Python code</button>
+            <button class="suggestion">Solve a maths problem step by step</button>
+            <button class="suggestion">/image a cozy cabin in snowy mountains at sunset</button>
+          </div>
+        </div>
+        <div id="messages" class="messages"></div>
+      </section>
+      <button id="toLatest" class="to-latest hidden" type="button" aria-label="Jump to the latest message" title="Jump to the latest message">↓</button>
+
+      <footer class="composer-area">
+        <div id="cmdMenu" class="cmd-menu hidden" role="listbox"></div>
+        <form id="chatForm" class="composer">
+          <div id="attachBar" class="attach-bar hidden"></div>
+          <input id="fileInput" type="file" multiple hidden accept="image/*,application/pdf,text/*,.md,.csv,.json,.xml,.yml,.yaml,.log,.sql,.js,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.cs,.go,.rs,.rb,.php,.sh,.html,.css" />
+          <button id="attachBtn" type="button" class="attach" title="Attach images, PDFs or text files" aria-label="Attach file">📎</button>
+          <textarea id="prompt" rows="1" placeholder="Message Orbit AI..." aria-label="Message"></textarea>
+          <button id="micBtn" type="button" class="mic" title="Speak your message" aria-label="Voice input">🎤</button>
+          <button id="improveBtn" type="button" class="improve" title="Improve my prompt">✨</button>
+          <button id="sendBtn" type="submit" title="Send message">↑</button>
+        </form>
+        <p class="disclaimer" id="disclaimer">AI can make mistakes. Verify important information. API usage may be subject to provider limits or charges.</p>
+      </footer>
+    </main>
+  </div>
+
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div><p class="eyebrow">YOUR PREFERENCES</p><h2>Settings</h2></div>
+        <button id="settingsClose" class="icon-button">✕</button>
+      </div>
+
+      <div id="secCmds"><h3 class="modal-section">Slash commands</h3>
+      <p class="modal-help">Type <code>/</code> in the message box to see commands like /summarize, /translate hindi, /fix, /model winz. Add your own below, one per line, as <code>name = prompt</code>. Use <code>{{input}}</code> where your text should go.</p>
+      <textarea id="customCmds" rows="3" placeholder="email = Write a polite professional email about: {{input}}&#10;quiz = Make a 5 question quiz about: {{input}}"></textarea>
+
+      </div>
+      <div id="secVoice"><h3 class="modal-section">Voice</h3>
+      <label for="voiceLang">Voice language (speaking and reading aloud)</label>
+      <select id="voiceLang">
+        <option value="auto">Auto (browser language)</option>
+        <option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="en-IN">English (India)</option>
+        <option value="hi-IN">Hindi</option><option value="mr-IN">Marathi</option><option value="es-ES">Spanish</option>
+        <option value="fr-FR">French</option><option value="de-DE">German</option><option value="pt-BR">Portuguese</option>
+        <option value="ar-SA">Arabic</option><option value="ja-JP">Japanese</option><option value="zh-CN">Chinese</option>
+      </select>
+      <label for="voiceRate">Reading speed</label>
+      <select id="voiceRate"><option value="0.85">Slow</option><option value="1">Normal</option><option value="1.2">Fast</option><option value="1.5">Very fast</option></select>
+      <label class="check-row"><input id="autoRead" type="checkbox" /> <span>Read replies aloud automatically</span></label>
+      <label class="check-row"><input id="autoSend" type="checkbox" /> <span>Send automatically when I stop speaking</span></label>
+
+      </div>
+      <h3 class="modal-section">Reliability</h3>
+      <label class="check-row" id="rowShowPics"><input id="showPics" type="checkbox" checked /> <span>Show pictures inside answers when they help</span></label>
+      <label class="check-row" id="rowAutoCode"><input id="autoCode" type="checkbox" checked /> <span>Auto-use Coda (free coding model) for hard coding questions</span></label>
+      <label class="check-row" id="rowAutoFallback"><input id="autoFallback" type="checkbox" checked /> <span>Auto-fallback: if a model is busy, rate-limited or down, try another model that has a key</span></label>
+
+      <div id="secStyle"><h3 class="modal-section">Assistant style</h3>
+      <label for="personaSelect">Persona (system prompt)</label>
+      <select id="personaSelect"></select>
+      <p id="personaPreview" class="modal-help persona-preview"></p>
+      <textarea id="customPrompt" class="hidden" rows="4" placeholder="Write your own instructions, e.g. who you are, what you're working on, and how you want answers."></textarea>
+      <p class="modal-help">Tip: telling the model your goal and context (e.g. “I'm a student learning X”) gets fuller, more useful answers than a bare question. The ✨ button next to the message box can rewrite a prompt for you.</p>
+
+      </div>
+      <div class="modal-actions">
+        <button id="saveKeys" class="primary">Save settings</button>
+      </div>
+      <p class="modal-help">API keys and models are managed by the app administrator.</p>
+    </div>
+  </div>
+  <!-- Sign in -->
+  <div id="authModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <div class="modal-card auth-card">
+      <div class="modal-head">
+        <div><p class="eyebrow" id="authEyebrow">YOUR ACCOUNT</p><h2 id="authTitle">Sign in</h2></div>
+        <button id="authClose" class="icon-button" type="button">✕</button>
+      </div>
+      <p class="modal-help" id="authBlurb">Sign in to keep your chats on every device.</p>
+      <button id="authGoogle" class="google-btn" type="button">Continue with Google</button>
+      <div id="authOr" class="auth-or"><span>or use email</span></div>
+      <form id="authForm" autocomplete="on">
+        <label>Email<input id="authEmail" type="email" autocomplete="username" required /></label>
+        <label>Password<input id="authPass" type="password" autocomplete="current-password" minlength="6" required /></label>
+        <div class="modal-actions"><button id="authSubmit" class="primary" type="submit">Sign in</button></div>
+      </form>
+      <p class="auth-links"><button id="authSwitch" class="link-btn" type="button">New here? Create an account</button> · <button id="authReset" class="link-btn" type="button">Forgot password?</button></p>
+      <p id="authError" class="auth-error"></p>
+    </div>
+  </div>
+  <div id="banned" class="maintenance hidden" role="alert"><div class="mt-card"><div class="orb">⛔</div><h2>Account suspended</h2><p id="bannedMsg"></p><p><button id="bannedOut" class="secondary" type="button">Sign out</button></p></div></div>
+  <div id="toast" class="toast hidden"></div>
+  <div id="voiceMode" class="voice-mode hidden" role="dialog" aria-modal="true" aria-label="Voice conversation">
+    <div class="vm-top"><span id="vmModel" class="lb-title"></span><button id="vmEnd" type="button" class="lb-btn">✕ End</button></div>
+    <div class="vm-center">
+      <button id="vmOrb" type="button" class="vm-orb idle" aria-label="Tap to talk, finish talking, or interrupt"></button>
+      <div id="vmStatus" class="vm-status"></div>
+      <div id="vmText" class="vm-text"></div>
+    </div>
+    <div class="vm-bottom"><button id="vmMute" type="button" class="lb-btn">🎤 Mute</button><span class="vm-hint">Say “stop” to end</span></div>
+  </div>
+  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="Image viewer">
+    <div class="lb-bar">
+      <span id="lbTitle" class="lb-title"></span>
+      <button id="lbDownload" type="button" class="lb-btn">⬇ Download</button>
+      <button id="lbClose" type="button" class="lb-btn" aria-label="Close">✕</button>
+    </div>
+    <div id="lbStage" class="lb-stage"><img id="lbImg" alt="" /></div>
+  </div>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="orbit-defaults.js"></script>
+  <script src="remote.js"></script>
+  <script src="markdown.js"></script>
+  <script src="answer-images.js"></script>
+  <script src="app.js"></script>
+  <script src="account.js"></script>
+</body>
+</html>
